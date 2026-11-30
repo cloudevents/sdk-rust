@@ -111,4 +111,27 @@ mod tests {
 
         assert!(Event::try_from(response).is_err());
     }
+
+    #[test]
+    fn test_response_to_event_decodes_spec_version() {
+        let event = fixtures::v10::minimal_string_extension();
+
+        for spec_version in ["\"1.0\"", "%31.0", " 1.0 "] {
+            let response = Response::builder()
+                .header("ce-id", fixtures::id())
+                .header("ce-source", fixtures::source())
+                .header("ce-type", fixtures::ty())
+                .header("ce-specversion", spec_version)
+                .header("ce-someint", "10")
+                .body(Vec::new())
+                .unwrap();
+
+            assert_eq!(
+                event,
+                Event::try_from(response).unwrap(),
+                "ce-specversion: {:?}",
+                spec_version
+            );
+        }
+    }
 }

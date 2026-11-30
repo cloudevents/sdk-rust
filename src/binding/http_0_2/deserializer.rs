@@ -29,10 +29,8 @@ impl<'a, T: Headers<'a>> BinaryDeserializer for Deserializer<'a, T> {
         }
 
         let spec_version = SpecVersion::try_from(
-            self.headers
-                .get(SPEC_VERSION_HEADER)
-                .map(|a| header_value_to_str!(a))
-                .unwrap()?,
+            header_value::decode(self.headers.get(SPEC_VERSION_HEADER).unwrap().as_bytes())?
+                .as_str(),
         )?;
 
         let attributes = spec_version.attribute_names();

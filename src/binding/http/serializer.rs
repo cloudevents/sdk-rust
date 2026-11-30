@@ -2,6 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use crate::binding::http::builder::Builder;
 use crate::binding::{
+    header_value,
     http::{header_prefix, SPEC_VERSION_HEADER},
     CLOUDEVENTS_JSON_HEADER,
 };
@@ -47,16 +48,18 @@ impl<T> BinarySerializer<T> for Serializer<T> {
     }
 
     fn set_attribute(self, name: &str, value: MessageAttributeValue) -> Result<Self> {
-        self.builder
-            .borrow_mut()
-            .header(&header_prefix(name), str_to_header_value!(value)?);
+        self.builder.borrow_mut().header(
+            &header_prefix(name),
+            str_to_header_value!(header_value::encode_attribute(name, &value.to_string()))?,
+        );
         Ok(self)
     }
 
     fn set_extension(self, name: &str, value: MessageAttributeValue) -> Result<Self> {
-        self.builder
-            .borrow_mut()
-            .header(&header_prefix(name), str_to_header_value!(value)?);
+        self.builder.borrow_mut().header(
+            &header_prefix(name),
+            str_to_header_value!(header_value::encode(&value.to_string()))?,
+        );
         Ok(self)
     }
 
@@ -92,13 +95,16 @@ where
 
     fn set_attribute(mut self, name: &str, value: MessageAttributeValue) -> Result<Self> {
         let key = &header_prefix(name);
-        self = self.header(key, &value.to_string());
+        self = self.header(
+            key,
+            header_value::encode_attribute(name, &value.to_string()).as_ref(),
+        );
         Ok(self)
     }
 
     fn set_extension(mut self, name: &str, value: MessageAttributeValue) -> Result<Self> {
         let key = &header_prefix(name);
-        self = self.header(key, &value.to_string());
+        self = self.header(key, header_value::encode(&value.to_string()).as_ref());
         Ok(self)
     }
 
@@ -137,6 +143,10 @@ mod tests {
     use http;
     use std::convert::TryFrom;
 
+    use crate::binding::http::{to_event, Builder, Serializer};
+    use crate::message::BinaryDeserializer;
+    use crate::{EventBuilder, EventBuilderV10};
+
     #[test]
     fn test_event_to_http_request() {
         let event = fixtures::v10::minimal_string_extension();
@@ -157,5 +167,84 @@ mod tests {
             request.body().as_ref().unwrap(),
             &Bytes::from(fixtures::json_data().to_string())
         );
+    }
+
+    fn event_with_special_characters() -> crate::Event {
+        EventBuilderV10::new()
+            .id("0001")
+            .ty("test_event.test_application")
+            .source("http://localhost/")
+            .subject("Euro € 😀")
+            .extension("pct", "100%")
+            .extension("quote", "say \"hi\"")
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn test_event_to_http_request_percent_encodes_header_values() {
+        let request: Request<Option<Vec<u8>>> =
+            Request::try_from(event_with_special_characters()).unwrap();
+
+        assert_eq!(
+            request.headers()["ce-subject"],
+            "Euro %E2%82%AC %F0%9F%98%80"
+        );
+        assert_eq!(request.headers()["ce-pct"], "100%25");
+        assert_eq!(request.headers()["ce-quote"], "say %22hi%22");
+    }
+
+    struct HeaderCollector(http::HeaderMap);
+
+    impl Builder<http::HeaderMap> for HeaderCollector {
+        fn header(&mut self, key: &str, value: http::header::HeaderValue) {
+            self.0.insert(
+                http::header::HeaderName::from_bytes(key.as_bytes()).unwrap(),
+                value,
+            );
+        }
+
+        fn body(&mut self, _bytes: Vec<u8>) -> crate::message::Result<http::HeaderMap> {
+            Ok(std::mem::take(&mut self.0))
+        }
+
+        fn finish(&mut self) -> crate::message::Result<http::HeaderMap> {
+            Ok(std::mem::take(&mut self.0))
+        }
+    }
+
+    #[test]
+    fn test_serializer_percent_encodes_and_round_trips() {
+        let event = event_with_special_characters();
+        let headers = BinaryDeserializer::deserialize_binary(
+            event.clone(),
+            Serializer::new(HeaderCollector(http::HeaderMap::new())),
+        )
+        .unwrap();
+
+        assert_eq!(headers["ce-subject"], "Euro %E2%82%AC %F0%9F%98%80");
+        assert_eq!(event, to_event(&headers, Vec::new()).unwrap());
+    }
+
+    #[test]
+    fn test_content_type_is_not_percent_encoded() {
+        const CONTENT_TYPE: &str = "multipart/mixed; boundary=\"frontier\"";
+        let event = EventBuilderV10::new()
+            .id("0001")
+            .ty("test_event.test_application")
+            .source("http://localhost/")
+            .data(CONTENT_TYPE, b"--frontier--".to_vec())
+            .build()
+            .unwrap();
+
+        let request: Request<Option<Vec<u8>>> = Request::try_from(event.clone()).unwrap();
+        assert_eq!(request.headers()["content-type"], CONTENT_TYPE);
+
+        let headers = BinaryDeserializer::deserialize_binary(
+            event,
+            Serializer::new(HeaderCollector(http::HeaderMap::new())),
+        )
+        .unwrap();
+        assert_eq!(headers["content-type"], CONTENT_TYPE);
     }
 }

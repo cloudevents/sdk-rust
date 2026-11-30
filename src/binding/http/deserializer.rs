@@ -1,6 +1,6 @@
 use super::{Headers, SPEC_VERSION_HEADER};
 use crate::{
-    binding::CLOUDEVENTS_JSON_HEADER,
+    binding::{header_value, CLOUDEVENTS_JSON_HEADER},
     event::SpecVersion,
     header_value_to_str, message,
     message::{
@@ -49,12 +49,12 @@ impl<'a, T: Headers<'a>> BinaryDeserializer for Deserializer<'a, T> {
             if attributes.contains(&name) {
                 visitor = visitor.set_attribute(
                     name,
-                    MessageAttributeValue::String(String::from(header_value_to_str!(hv)?)),
+                    MessageAttributeValue::String(header_value::decode(hv.as_bytes())?),
                 )?
             } else {
                 visitor = visitor.set_extension(
                     name,
-                    MessageAttributeValue::String(String::from(header_value_to_str!(hv)?)),
+                    MessageAttributeValue::String(header_value::decode(hv.as_bytes())?),
                 )?
             }
         }

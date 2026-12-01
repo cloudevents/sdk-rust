@@ -396,6 +396,46 @@ mod tests {
     }
 
     #[test]
+    fn time_that_is_not_rfc3339_is_rejected() {
+        for time in [
+            "2020-01-01T00:00Z",
+            "20200101T000000Z",
+            "2020-01-01T00:00:00+0200",
+            "2020-01-01T00:00:00+02",
+            "2020-01-01T00:00:00+02:00:30",
+            "2020-01-01T00:00:00+24:00",
+            "2020-01-01T00:00:00Z[UTC]",
+            "2020-01-01T00:00:00,5Z",
+            "2020-01-01T00:00:00.Z",
+        ] {
+            assert!(event_with_time(time).is_err(), "{}", time);
+            assert!(
+                serde_json::from_value::<Event>(serde_json::json!({
+                    "specversion": "1.0",
+                    "id": "0001",
+                    "type": "example.test",
+                    "source": "http://localhost/",
+                    "time": time,
+                }))
+                .is_err(),
+                "{}",
+                time
+            );
+            let from_header: Result<Timestamp, _> =
+                crate::message::MessageAttributeValue::String(time.to_string()).try_into();
+            assert!(from_header.is_err(), "{}", time);
+        }
+
+        for time in [
+            "2020-01-01t00:00:00z",
+            "2020-01-01 00:00:00Z",
+            "2020-01-01T00:00:00.5-23:59",
+        ] {
+            assert!(event_with_time(time).is_ok(), "{}", time);
+        }
+    }
+
+    #[test]
     fn leap_second_is_clamped() {
         let e = event_with_time("2016-12-31T23:59:60Z").unwrap();
         assert_eq!(

@@ -53,6 +53,12 @@ impl TryIntoTime for String {
 /// Parses an RFC 3339 timestamp. Fractional second digits past the ninth are dropped, like
 /// chrono did.
 pub(crate) fn parse_time(s: &str) -> Result<Timestamp, jiff::Error> {
+    if !is_rfc3339(s.as_bytes()) {
+        return Err(jiff::Error::from_args(format_args!(
+            "{:?} is not an RFC 3339 timestamp",
+            s
+        )));
+    }
     if let Some(dot) = s.find('.') {
         let fraction = &s[dot + 1..];
         let digits = fraction.bytes().take_while(u8::is_ascii_digit).count();
@@ -61,6 +67,41 @@ pub(crate) fn parse_time(s: &str) -> Result<Timestamp, jiff::Error> {
         }
     }
     s.parse()
+}
+
+/// Whether `s` has the form of an RFC 3339 `date-time`. jiff also parses other ISO 8601 forms,
+/// like `20200101T000000Z` or a time without seconds.
+fn is_rfc3339(s: &[u8]) -> bool {
+    if s.len() < 20 {
+        return false;
+    }
+    let (date_time, rest) = s.split_at(19);
+    let date_time_ok = date_time.iter().enumerate().all(|(i, b)| match i {
+        4 | 7 => *b == b'-',
+        10 => matches!(b, b'T' | b't' | b' '),
+        13 | 16 => *b == b':',
+        _ => b.is_ascii_digit(),
+    });
+    let offset = match rest.split_first() {
+        Some((b'.', fraction)) => {
+            let digits = fraction.iter().take_while(|b| b.is_ascii_digit()).count();
+            if digits == 0 {
+                return false;
+            }
+            &fraction[digits..]
+        }
+        _ => rest,
+    };
+    date_time_ok
+        && match offset {
+            [b'Z' | b'z'] => true,
+            [b'+' | b'-', h @ .., b':', m1, m2] => {
+                matches!(h, [b'0' | b'1', b'0'..=b'9'] | [b'2', b'0'..=b'3'])
+                    && m1.is_ascii_digit()
+                    && m2.is_ascii_digit()
+            }
+            _ => false,
+        }
 }
 
 /// Number of fractional second digits to write for `time`: none, 3, 6 or 9, like chrono did.

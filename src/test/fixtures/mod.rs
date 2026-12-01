@@ -1,7 +1,7 @@
 pub mod v03;
 pub mod v10;
 
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use serde_json::{json, Value};
 
 pub fn id() -> String {
@@ -44,8 +44,12 @@ pub fn subject() -> String {
     "cloudevents-sdk".to_string()
 }
 
-pub fn time() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2020, 3, 16, 11, 50, 00).unwrap()
+pub fn time() -> Timestamp {
+    "2020-03-16T11:50:00Z".parse().unwrap()
+}
+
+pub fn time_rfc3339() -> String {
+    "2020-03-16T11:50:00+00:00".to_string()
 }
 
 pub fn string_extension() -> (String, String) {

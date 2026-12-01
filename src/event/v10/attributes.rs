@@ -1,8 +1,8 @@
 use crate::event::attributes::{default_hostname, AttributeValue, AttributesConverter};
 use crate::event::{AttributesReader, AttributesV03, AttributesWriter, SpecVersion, UriReference};
 use crate::message::{BinarySerializer, MessageAttributeValue};
-use chrono::{DateTime, Utc};
 use core::fmt::Debug;
+use jiff::Timestamp;
 use url::Url;
 use uuid::Uuid;
 
@@ -26,7 +26,7 @@ pub struct Attributes {
     pub(crate) datacontenttype: Option<String>,
     pub(crate) dataschema: Option<Url>,
     pub(crate) subject: Option<String>,
-    pub(crate) time: Option<DateTime<Utc>>,
+    pub(crate) time: Option<Timestamp>,
 }
 
 impl<'a> IntoIterator for &'a Attributes {
@@ -114,7 +114,7 @@ impl AttributesReader for Attributes {
         self.subject.as_deref()
     }
 
-    fn time(&self) -> Option<&DateTime<Utc>> {
+    fn time(&self) -> Option<&Timestamp> {
         self.time.as_ref()
     }
 }
@@ -136,7 +136,7 @@ impl AttributesWriter for Attributes {
         std::mem::replace(&mut self.subject, subject.map(Into::into))
     }
 
-    fn set_time(&mut self, time: Option<impl Into<DateTime<Utc>>>) -> Option<DateTime<Utc>> {
+    fn set_time(&mut self, time: Option<impl Into<Timestamp>>) -> Option<Timestamp> {
         std::mem::replace(&mut self.time, time.map(Into::into))
     }
 
@@ -161,7 +161,7 @@ impl Default for Attributes {
             datacontenttype: None,
             dataschema: None,
             subject: None,
-            time: Some(Utc::now()),
+            time: Some(Timestamp::now()),
         }
     }
 }
@@ -237,10 +237,10 @@ mod tests {
             datacontenttype: None,
             dataschema: None,
             subject: None,
-            time: DateTime::from_timestamp(61, 0),
+            time: Some(Timestamp::constant(61, 0)),
         };
         let b = &mut a.into_iter();
-        let time = DateTime::from_timestamp(61, 0).unwrap();
+        let time = Timestamp::constant(61, 0);
 
         assert_eq!(
             ("specversion", AttributeValue::SpecVersion(SpecVersion::V10)),

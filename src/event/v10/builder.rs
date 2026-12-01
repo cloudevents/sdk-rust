@@ -4,7 +4,7 @@ use crate::event::{
     UriReference,
 };
 use crate::message::MessageAttributeValue;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::collections::HashMap;
 use std::convert::TryInto;
 use url::Url;
@@ -18,7 +18,7 @@ pub struct EventBuilder {
     datacontenttype: Option<String>,
     dataschema: Option<Url>,
     subject: Option<String>,
-    time: Option<DateTime<Utc>>,
+    time: Option<Timestamp>,
     data: Option<Data>,
     extensions: HashMap<String, ExtensionValue>,
     error: Option<EventBuilderError>,
@@ -209,7 +209,7 @@ impl crate::event::message::AttributesSerializer for EventBuilder {
 mod tests {
 
     use crate::assert_match_pattern;
-    use chrono::{DateTime, Utc};
+    use jiff::Timestamp;
 
     use crate::event::{
         AttributesReader, EventBuilder, EventBuilderError, ExtensionValue, SpecVersion,
@@ -224,7 +224,7 @@ mod tests {
         let source = "http://localhost:8080";
         let ty = "bbb";
         let subject = "francesco";
-        let time: DateTime<Utc> = Utc::now();
+        let time = Timestamp::now();
         let extension_name = "ext";
         let extension_value = 10i64;
         let content_type = "application/json";

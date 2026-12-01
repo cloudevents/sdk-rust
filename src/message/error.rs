@@ -19,7 +19,7 @@ pub enum Error {
     },
     #[snafu(display("Error while parsing a time string: {}", source))]
     #[snafu(context(false))]
-    ParseTimeError { source: chrono::ParseError },
+    ParseTimeError { source: jiff::Error },
     #[snafu(display("Error while parsing a url: {}", source))]
     #[snafu(context(false))]
     ParseUrlError { source: url::ParseError },

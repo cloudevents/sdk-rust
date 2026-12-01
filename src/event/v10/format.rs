@@ -3,9 +3,9 @@ use crate::event::data::is_json_content_type;
 use crate::event::format::{
     parse_data_base64, parse_data_base64_json, parse_data_json, parse_data_string,
 };
+use crate::event::types::{parse_time, subsec_digits};
 use crate::event::{Data, ExtensionValue};
 use base64::prelude::*;
-use chrono::{DateTime, Utc};
 use serde::de::IntoDeserializer;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Serializer};
@@ -28,9 +28,7 @@ impl crate::event::format::EventFormatDeserializer for EventFormatDeserializer {
                 Url::parse(&s)
             })?,
             subject: extract_optional_field!(map, "subject", String, E)?,
-            time: extract_optional_field!(map, "time", String, E, |s: String| {
-                DateTime::parse_from_rfc3339(&s).map(DateTime::<Utc>::from)
-            })?,
+            time: extract_optional_field!(map, "time", String, E, |s: String| { parse_time(&s) })?,
         }))
     }
 
@@ -98,7 +96,7 @@ impl<S: serde::Serializer> crate::event::format::EventFormatSerializer<S, Attrib
             state.serialize_entry("subject", subject)?;
         }
         if let Some(time) = &attributes.time {
-            state.serialize_entry("time", time)?;
+            state.serialize_entry("time", &format_args!("{:.*}", subsec_digits(time), time))?;
         }
         match data {
             Some(Data::Json(j)) => state.serialize_entry("data", j)?,

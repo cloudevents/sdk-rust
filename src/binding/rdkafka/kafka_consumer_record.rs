@@ -231,4 +231,50 @@ mod tests {
 
         assert_eq!(owned_message.to_event().unwrap(), expected)
     }
+
+    #[test]
+    fn test_encoding_content_type_matching() {
+        let cases = [
+            ("application/cloudevents+json", false, Encoding::STRUCTURED),
+            (
+                "Application/CloudEvents+JSON; charset=utf-8",
+                false,
+                Encoding::STRUCTURED,
+            ),
+            (
+                "  APPLICATION/CLOUDEVENTS+JSON ; charset=UTF-8 ",
+                false,
+                Encoding::STRUCTURED,
+            ),
+            ("application/cloudevents+jsonl", false, Encoding::UNKNOWN),
+            ("application/cloudevents+jsonl", true, Encoding::BINARY),
+            (
+                "application/cloudevents+json-patch; charset=utf-8",
+                false,
+                Encoding::UNKNOWN,
+            ),
+            (
+                "application/cloudevents+json-patch; charset=utf-8",
+                true,
+                Encoding::BINARY,
+            ),
+        ];
+
+        for (content_type, with_specversion, expected) in cases {
+            let mut headers = HashMap::new();
+            headers.insert(CONTENT_TYPE.to_string(), content_type.as_bytes().to_vec());
+            if with_specversion {
+                headers.insert(SPEC_VERSION_HEADER.to_string(), b"1.0".to_vec());
+            }
+            let deserializer = ConsumerRecordDeserializer {
+                headers,
+                payload: None,
+            };
+            assert_eq!(
+                deserializer.encoding(),
+                expected,
+                "content_type={content_type:?}, with_specversion={with_specversion}"
+            );
+        }
+    }
 }

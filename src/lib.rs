@@ -4,14 +4,14 @@
 //! # use std::error::Error;
 //! # fn main() -> Result<(), Box<dyn Error>> {
 //! use cloudevents::{EventBuilder, AttributesReader, EventBuilderV10};
-//! use chrono::{Utc, DateTime};
+//! use jiff::Timestamp;
 //! use url::Url;
 //!
 //! let event = EventBuilderV10::new()
 //!     .id("my_event.my_application")
 //!     .source("http://localhost:8080")
 //!     .ty("example.demo")
-//!     .time(Utc::now())
+//!     .time(Timestamp::now())
 //!     .build()?;
 //!
 //! println!("CloudEvent Id: {}", event.id());

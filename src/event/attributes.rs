@@ -1,9 +1,10 @@
+use super::types::time_to_rfc3339;
 use super::{
     AttributesIntoIteratorV03, AttributesIntoIteratorV10, AttributesV03, AttributesV10,
     ExtensionValue, SpecVersion, UriReference,
 };
 use base64::prelude::*;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Serializer;
 use std::fmt;
 use url::Url;
@@ -18,7 +19,7 @@ pub enum AttributeValue<'a> {
     Binary(&'a [u8]),
     URI(&'a Url),
     URIRef(&'a UriReference),
-    Time(&'a DateTime<Utc>),
+    Time(&'a Timestamp),
     SpecVersion(SpecVersion),
 }
 
@@ -41,7 +42,7 @@ impl fmt::Display for AttributeValue<'_> {
             AttributeValue::Binary(b) => f.write_str(&BASE64_STANDARD.encode(b)),
             AttributeValue::URI(s) => f.write_str(s.as_str()),
             AttributeValue::URIRef(s) => f.write_str(s.as_str()),
-            AttributeValue::Time(s) => f.write_str(&s.to_rfc3339()),
+            AttributeValue::Time(s) => f.write_str(&time_to_rfc3339(s)),
             AttributeValue::SpecVersion(s) => s.fmt(f),
         }
     }
@@ -64,7 +65,7 @@ pub trait AttributesReader {
     /// Get the [subject](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#subject).
     fn subject(&self) -> Option<&str>;
     /// Get the [time](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#time).
-    fn time(&self) -> Option<&DateTime<Utc>>;
+    fn time(&self) -> Option<&Timestamp>;
 }
 
 /// Trait to set [CloudEvents Context attributes](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#context-attributes).
@@ -83,7 +84,7 @@ pub trait AttributesWriter {
     fn set_subject(&mut self, subject: Option<impl Into<String>>) -> Option<String>;
     /// Set the [time](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#time).
     /// Returns the previous value.
-    fn set_time(&mut self, time: Option<impl Into<DateTime<Utc>>>) -> Option<DateTime<Utc>>;
+    fn set_time(&mut self, time: Option<impl Into<Timestamp>>) -> Option<Timestamp>;
     /// Set the [datacontenttype](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#datacontenttype).
     /// Returns the previous value.
     fn set_datacontenttype(&mut self, datacontenttype: Option<impl Into<String>>)
@@ -171,7 +172,7 @@ impl AttributesReader for Attributes {
         }
     }
 
-    fn time(&self) -> Option<&DateTime<Utc>> {
+    fn time(&self) -> Option<&Timestamp> {
         match self {
             Attributes::V03(a) => a.time(),
             Attributes::V10(a) => a.time(),
@@ -208,7 +209,7 @@ impl AttributesWriter for Attributes {
         }
     }
 
-    fn set_time(&mut self, time: Option<impl Into<DateTime<Utc>>>) -> Option<DateTime<Utc>> {
+    fn set_time(&mut self, time: Option<impl Into<Timestamp>>) -> Option<Timestamp> {
         match self {
             Attributes::V03(a) => a.set_time(time),
             Attributes::V10(a) => a.set_time(time),

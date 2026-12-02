@@ -4,14 +4,14 @@ use snafu::Snafu;
 /// Trait to implement a builder for [`Event`]:
 /// ```
 /// use cloudevents::event::{EventBuilderV10, EventBuilder};
-/// use chrono::Utc;
+/// use jiff::Timestamp;
 /// use url::Url;
 ///
 /// let event = EventBuilderV10::new()
 ///     .id("my_event.my_application")
 ///     .source("http://localhost:8080")
 ///     .ty("example.demo")
-///     .time(Utc::now())
+///     .time(Timestamp::now())
 ///     .build()
 ///     .unwrap();
 /// ```
@@ -41,7 +41,7 @@ pub enum Error {
     ))]
     ParseTimeError {
         attribute_name: &'static str,
-        source: chrono::ParseError,
+        source: jiff::Error,
     },
     #[snafu(display(
         "Error while setting attribute '{}' with uri type: {}",

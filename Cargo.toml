@@ -37,7 +37,7 @@ fe2o3-amqp = ["fe2o3-amqp-types"]
 [dependencies]
 serde = { version = "^1.0", features = ["derive"] }
 serde_json = "^1.0"
-chrono = { version = "^0.4", features = ["serde"] }
+jiff = { version = "1", default-features = false, features = ["std"] }
 delegate-attr = "^0.3"
 base64 = "^0.22"
 url = { version = "^2.5", features = ["serde"] }
@@ -67,6 +67,7 @@ hostname = "^0.4"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 web-sys = { version = "^0.3", features = ["Window", "Location"] }
+jiff = { version = "1", default-features = false, features = ["js"] }
 
 [target.'cfg(not(target_os = "wasi"))'.dependencies]
 hyper = { version = "^1.5", optional = true, package="hyper" }
@@ -86,7 +87,7 @@ rmp-serde = "1"
 
 url = { version = "^2.1", features = ["serde"] }
 serde_json = { version = "^1.0" }
-chrono = { version = "^0.4", features = ["serde"] }
+jiff = { version = "1", default-features = false, features = ["serde"] }
 mockito = "0.31.1"
 mime = "0.3"
 fe2o3-amqp = { version = "0.18.4" }

@@ -85,7 +85,7 @@ mod tests {
         routing::{get, post},
         Router,
     };
-    use chrono::Utc;
+    use jiff::Timestamp;
     use serde_json::json;
     use tower::ServiceExt; // for `app.oneshot()`
 
@@ -106,7 +106,7 @@ mod tests {
     #[tokio::test]
     async fn axum_mod_test() {
         let app = echo_app();
-        let time = Utc::now();
+        let time = Timestamp::now();
         let j = json!({"hello": "world"});
         let request = Request::builder()
             .method(http::Method::POST)
@@ -115,7 +115,7 @@ mod tests {
             .header("ce-type", "example.test")
             .header("ce-source", "http://localhost/")
             .header("ce-someint", "10")
-            .header("ce-time", time.to_rfc3339())
+            .header("ce-time", time.to_string())
             .header("content-type", "application/json")
             .body(Body::from(serde_json::to_vec(&j).unwrap()))
             .unwrap();

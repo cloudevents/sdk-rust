@@ -159,7 +159,7 @@ mod tests {
             .with_header("ce-string_ex", "val")
             .with_header("ce-int_ex", "10")
             .with_header("ce-bool_ex", "true")
-            .with_header("ce-time", &fixtures::time().to_rfc3339())
+            .with_header("ce-time", &fixtures::time_rfc3339())
             .match_body(Matcher::Exact(fixtures::json_data().to_string()))
             .create();
 

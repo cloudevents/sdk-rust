@@ -17,5 +17,5 @@ tower-http = { version = "^0.6", features = ["trace"] }
 tower = { version = "^0.5", features = ["util"] }
 serde = { version = "^1.0", features = ["derive"] }
 serde_json = "^1.0"
-chrono = { version = "^0.4", features = ["serde"] }
+jiff = "1"
 hyper = { version = "^1.4" }

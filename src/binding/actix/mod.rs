@@ -71,13 +71,28 @@
 //!         )
 //! }
 //! ```
-
+//!
+//! To receive and send a batch of CloudEvents (`application/cloudevents-batch+json`), use
+//! [`EventBatch`](crate::binding::EventBatch):
+//!
+//! ```
+//! use cloudevents::binding::EventBatch;
+//! use actix_web::post;
+//!
+//! #[post("/batch")]
+//! async fn post_batch(batch: EventBatch) -> EventBatch {
+//!     println!("Received {} events", batch.0.len());
+//!     batch
+//! }
+//! ```
 #![deny(rustdoc::broken_intra_doc_links)]
 
 mod server_request;
 mod server_response;
 
 pub use server_request::request_to_event;
+pub use server_request::request_to_events;
 pub use server_request::HttpRequestExt;
 pub use server_response::event_to_response;
+pub use server_response::events_to_response;
 pub use server_response::HttpResponseBuilderExt;

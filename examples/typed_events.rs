@@ -56,7 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         typed_event.data().name,
         typed_event.data().email
     );
-    println!("CloudEvent ID: {}", typed_event.event().id());
+    println!("CloudEvent ID: {}", typed_event.metadata().id());
 
     // Example: Processing events from different sources
     let order = OrderPlaced {

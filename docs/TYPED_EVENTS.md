@@ -52,7 +52,9 @@ impl CloudEventPayload for UserCreated {
 `TypedEvent<T>` keeps the typed payload authoritative and stores event metadata
 separately. Converting an existing `Event` validates its type and deserializes
 its data. `TypedEvent::new` creates a typed event from metadata and payload,
-setting the event type from `T::EVENT_TYPE`.
+setting the event type from `T::EVENT_TYPE`. Existing `dataschema` metadata is
+preserved only when there is no data to discard and the event type already
+matches; it is cleared when data is replaced or the type changes.
 
 ### Creating TypedEvent from Event
 
@@ -81,13 +83,13 @@ let payload: &UserCreated = typed.data();
 println!("Email: {}", payload.email);
 
 // Access event metadata. The typed payload is not duplicated in this Event.
-let event: &Event = typed.event();
+let event: &Event = typed.metadata();
 println!("Event ID: {}", event.id());
 
 // Access CloudEvent metadata
-let id: &str = typed.event().id();
-let source: &UriReference = typed.event().source();
-let time: Option<&DateTime<Utc>> = typed.event().time();
+let id: &str = typed.metadata().id();
+let source: &UriReference = typed.metadata().source();
+let time: Option<&DateTime<Utc>> = typed.metadata().time();
 ```
 
 The payload is immutable through `TypedEvent`, so it cannot diverge from an
@@ -103,7 +105,7 @@ The original JSON `datacontenttype` (for example
 `application/vnd.example+json; charset=utf-8`) is preserved across the round
 trip; `application/json` is used when none was set.
 
-Note that `typed.event()` returns the event metadata only: its `data()` is
+Note that `typed.metadata()` returns the event metadata only: its `data()` is
 always `None`, because the payload lives in `typed.data()`.
 
 Converting an existing event to `TypedEvent<T>` accepts JSON content types,
@@ -214,7 +216,7 @@ async fn handle_order_created(event: Event) -> Result<()> {
     println!("Processing order: {}", typed.data().order_id);
     
     // Access metadata
-    println!("Event created at: {:?}", typed.event().time());
+    println!("Event created at: {:?}", typed.metadata().time());
     
     Ok(())
 }

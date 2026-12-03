@@ -124,12 +124,15 @@ impl<T: CloudEventPayload> TypedEvent<T> {
     /// Creates a `TypedEvent` with the given event metadata and payload.
     ///
     /// The event type is set to `T::EVENT_TYPE`, and any existing event data is
-    /// discarded so the typed payload remains authoritative. A non-JSON
+    /// discarded so the typed payload remains authoritative. A `dataschema` is
+    /// cleared when data is discarded or the event type changes, and preserved
+    /// when the event has no data and its type already matches. A non-JSON
     /// `datacontenttype` is cleared; a JSON one is preserved. Use
     /// [`TryFrom<Event>`] to validate and convert an existing event.
     pub fn new(mut event: Event, payload: T) -> Self {
+        let type_changed = event.ty() != T::EVENT_TYPE;
         event.set_type(T::EVENT_TYPE);
-        if event.data.take().is_some() {
+        if event.data.take().is_some() || type_changed {
             event.set_dataschema(None as Option<url::Url>);
         }
         if matches!(event.datacontenttype(), Some(ct) if !is_json_content_type(ct)) {
@@ -151,7 +154,7 @@ impl<T: CloudEventPayload> TypedEvent<T> {
     /// Returns the event metadata. The returned event never carries data: the
     /// payload is held separately and available through [`data`](Self::data).
     /// The original JSON `datacontenttype`, if any, is retained.
-    pub fn event(&self) -> &Event {
+    pub fn metadata(&self) -> &Event {
         &self.event
     }
 
@@ -277,7 +280,7 @@ mod tests {
 
         let typed: TypedEvent<TestPayload> = event.try_into().unwrap();
         assert_eq!(typed.data(), &payload);
-        assert!(typed.event().data().is_none());
+        assert!(typed.metadata().data().is_none());
 
         let event = typed.try_into_event().unwrap();
         let recovered: TypedEvent<TestPayload> = event.try_into().unwrap();
@@ -466,7 +469,7 @@ mod tests {
     }
 
     #[test]
-    fn test_typed_event_event_access() {
+    fn test_typed_event_metadata_access() {
         let payload = TestPayload {
             user_id: "789".to_string(),
             email: "access@example.com".to_string(),
@@ -481,7 +484,7 @@ mod tests {
             .unwrap();
 
         let typed: TypedEvent<TestPayload> = event.try_into().unwrap();
-        assert_eq!(typed.event().id(), "test-id-3");
+        assert_eq!(typed.metadata().id(), "test-id-3");
     }
 
     #[test]
@@ -513,7 +516,11 @@ mod tests {
             .id("test-id-5")
             .source(Url::parse("http://example.com").unwrap())
             .ty("com.example.wrong.type")
-            .data("application/json", serde_json::json!({"stale": true}))
+            .data_with_schema(
+                "application/json",
+                "https://example.com/old-schema",
+                serde_json::json!({"stale": true}),
+            )
             .build()
             .unwrap();
         let payload = TestPayload {
@@ -522,15 +529,76 @@ mod tests {
         };
 
         let typed = TypedEvent::new(event, payload.clone());
-        assert_eq!(typed.event().ty(), TestPayload::EVENT_TYPE);
-        assert!(typed.event().data().is_none());
+        assert_eq!(typed.metadata().ty(), TestPayload::EVENT_TYPE);
+        assert!(typed.metadata().data().is_none());
+        assert!(typed.metadata().dataschema().is_none());
 
         let event = typed.try_into_event().unwrap();
         assert_eq!(event.ty(), TestPayload::EVENT_TYPE);
         assert_eq!(event.datacontenttype(), Some("application/json"));
+        assert!(event.dataschema().is_none());
         assert_eq!(
             event.data(),
             Some(&Data::Json(serde_json::to_value(payload).unwrap()))
         );
+    }
+
+    #[test]
+    fn test_typed_event_new_preserves_dataschema_for_matching_metadata_type() {
+        let mut event = EventBuilderV10::new()
+            .id("test-id-6")
+            .source(Url::parse("http://example.com").unwrap())
+            .ty(TestPayload::EVENT_TYPE)
+            .data_with_schema(
+                "application/json",
+                "https://example.com/current-schema",
+                serde_json::json!({"temporary": true}),
+            )
+            .build()
+            .unwrap();
+        event.data.take();
+        let payload = TestPayload {
+            user_id: "123".to_string(),
+            email: "test@example.com".to_string(),
+        };
+
+        let typed = TypedEvent::new(event, payload);
+        assert_eq!(
+            typed.metadata().dataschema(),
+            Some(&Url::parse("https://example.com/current-schema").unwrap())
+        );
+        assert_eq!(
+            typed
+                .try_into_event()
+                .unwrap()
+                .dataschema()
+                .map(ToString::to_string)
+                .as_deref(),
+            Some("https://example.com/current-schema")
+        );
+    }
+
+    #[test]
+    fn test_typed_event_new_clears_dataschema_when_metadata_type_changes() {
+        let mut event = EventBuilderV10::new()
+            .id("test-id-7")
+            .source(Url::parse("http://example.com").unwrap())
+            .ty("com.example.other")
+            .data_with_schema(
+                "application/json",
+                "https://example.com/other-schema",
+                serde_json::json!({"temporary": true}),
+            )
+            .build()
+            .unwrap();
+        event.data.take();
+        let payload = TestPayload {
+            user_id: "123".to_string(),
+            email: "test@example.com".to_string(),
+        };
+
+        let typed = TypedEvent::new(event, payload);
+        assert_eq!(typed.metadata().ty(), TestPayload::EVENT_TYPE);
+        assert!(typed.metadata().dataschema().is_none());
     }
 }

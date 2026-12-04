@@ -1,3 +1,4 @@
+use crate::binding::header_value;
 use crate::{AttributesReader, Data, Event};
 
 use bytes::Bytes;
@@ -13,7 +14,10 @@ impl IntoResponse for Event {
         }
 
         for (key, value) in self.iter() {
-            builder = builder.header(format!("ce-{key}").as_str(), value.to_string());
+            builder = builder.header(
+                format!("ce-{key}").as_str(),
+                header_value::encode(&value.to_string()).into_owned(),
+            );
         }
 
         match self.data {
@@ -35,6 +39,7 @@ impl IntoResponse for Event {
 #[cfg(test)]
 mod tests {
     use crate::test::fixtures;
+    use crate::{EventBuilder, EventBuilderV10};
     use poem_lib::IntoResponse;
 
     #[test]
@@ -110,5 +115,32 @@ mod tests {
 
         let body = resp.into_body().into_vec().await.unwrap();
         assert_eq!(fixtures::json_data_binary(), body);
+    }
+
+    #[test]
+    fn test_response_percent_encodes_header_values() {
+        let input = EventBuilderV10::new()
+            .id("0001")
+            .ty("test_event.test_application")
+            .source("http://localhost/")
+            .subject("Euro € 😀")
+            .extension("pct", "100%41")
+            .build()
+            .unwrap();
+
+        let resp = input.clone().into_response();
+
+        assert_eq!(
+            resp.headers().get("ce-subject").unwrap().to_str().unwrap(),
+            "Euro %E2%82%AC %F0%9F%98%80"
+        );
+        assert_eq!(
+            resp.headers().get("ce-pct").unwrap().to_str().unwrap(),
+            "100%2541"
+        );
+        assert_eq!(
+            input,
+            crate::binding::http::to_event(resp.headers(), Vec::new()).unwrap()
+        );
     }
 }

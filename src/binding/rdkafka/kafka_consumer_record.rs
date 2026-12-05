@@ -1,10 +1,11 @@
 use rdkafka_lib as rdkafka;
 
-use crate::binding::{kafka::SPEC_VERSION_HEADER, CLOUDEVENTS_JSON_HEADER, CONTENT_TYPE};
+use crate::binding::{kafka::SPEC_VERSION_HEADER, CONTENT_TYPE};
 use crate::event::SpecVersion;
 use crate::message::{
-    BinaryDeserializer, BinarySerializer, Encoding, MessageAttributeValue, MessageDeserializer,
-    Result, StructuredDeserializer, StructuredSerializer,
+    is_cloudevents_json_content_type, BinaryDeserializer, BinarySerializer, Encoding,
+    MessageAttributeValue, MessageDeserializer, Result, StructuredDeserializer,
+    StructuredSerializer,
 };
 use crate::{message, Event};
 use rdkafka::message::{BorrowedMessage, Headers, Message, OwnedMessage};
@@ -116,9 +117,8 @@ impl MessageDeserializer for ConsumerRecordDeserializer {
         match (
             self.headers
                 .get("content-type")
-                .and_then(|s| String::from_utf8(s.to_vec()).ok())
-                .map(|s| s.starts_with(CLOUDEVENTS_JSON_HEADER))
-                .unwrap_or(false),
+                .and_then(|s| str::from_utf8(s).ok())
+                .is_some_and(is_cloudevents_json_content_type),
             self.headers.get(SPEC_VERSION_HEADER),
         ) {
             (true, _) => Encoding::STRUCTURED,
@@ -230,5 +230,51 @@ mod tests {
         );
 
         assert_eq!(owned_message.to_event().unwrap(), expected)
+    }
+
+    #[test]
+    fn test_encoding_content_type_matching() {
+        let cases = [
+            ("application/cloudevents+json", false, Encoding::STRUCTURED),
+            (
+                "Application/CloudEvents+JSON; charset=utf-8",
+                false,
+                Encoding::STRUCTURED,
+            ),
+            (
+                "  APPLICATION/CLOUDEVENTS+JSON ; charset=UTF-8 ",
+                false,
+                Encoding::STRUCTURED,
+            ),
+            ("application/cloudevents+jsonl", false, Encoding::UNKNOWN),
+            ("application/cloudevents+jsonl", true, Encoding::BINARY),
+            (
+                "application/cloudevents+json-patch; charset=utf-8",
+                false,
+                Encoding::UNKNOWN,
+            ),
+            (
+                "application/cloudevents+json-patch; charset=utf-8",
+                true,
+                Encoding::BINARY,
+            ),
+        ];
+
+        for (content_type, with_specversion, expected) in cases {
+            let mut headers = HashMap::new();
+            headers.insert(CONTENT_TYPE.to_string(), content_type.as_bytes().to_vec());
+            if with_specversion {
+                headers.insert(SPEC_VERSION_HEADER.to_string(), b"1.0".to_vec());
+            }
+            let deserializer = ConsumerRecordDeserializer {
+                headers,
+                payload: None,
+            };
+            assert_eq!(
+                deserializer.encoding(),
+                expected,
+                "content_type={content_type:?}, with_specversion={with_specversion}"
+            );
+        }
     }
 }

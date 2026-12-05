@@ -1,7 +1,7 @@
 use reqwest_lib as reqwest;
 
 use crate::binding;
-use crate::message::{Error, Result};
+use crate::message::{is_cloudevents_media_type, Error, Result};
 use crate::Event;
 use async_trait::async_trait;
 use http;
@@ -23,7 +23,7 @@ pub async fn response_to_events(res: Response) -> Result<Vec<Event>> {
         .headers()
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .filter(|&v| v.starts_with(binding::CLOUDEVENTS_BATCH_JSON_HEADER))
+        .filter(|&v| is_cloudevents_media_type(v, binding::CLOUDEVENTS_BATCH_JSON_HEADER))
         .is_none()
     {
         return Err(Error::WrongEncoding {});
@@ -186,5 +186,49 @@ mod tests {
             .unwrap();
 
         assert_eq!(expected, res);
+    }
+
+    #[tokio::test]
+    async fn test_batched_response_case_insensitive_content_type() {
+        let expected = vec![fixtures::v10::full_json_data_string_extension()];
+
+        let url = mockito::server_url();
+        let _m = mockito::mock("GET", "/")
+            .with_status(200)
+            .with_header(
+                "content-type",
+                "Application/CloudEvents-Batch+JSON; charset=utf-8",
+            )
+            .with_body(serde_json::to_string(&expected).unwrap())
+            .create();
+
+        let client = reqwest::Client::new();
+        let res = client
+            .get(&url)
+            .send()
+            .await
+            .unwrap()
+            .into_events()
+            .await
+            .unwrap();
+
+        assert_eq!(expected, res);
+    }
+
+    #[tokio::test]
+    async fn test_batched_response_rejects_prefix_collision() {
+        let payload = vec![fixtures::v10::full_json_data_string_extension()];
+
+        let url = mockito::server_url();
+        let _m = mockito::mock("GET", "/")
+            .with_status(200)
+            .with_header("content-type", "application/cloudevents-batch+jsonl")
+            .with_body(serde_json::to_string(&payload).unwrap())
+            .create();
+
+        let client = reqwest::Client::new();
+        let res = client.get(&url).send().await.unwrap().into_events().await;
+
+        assert!(matches!(res, Err(Error::WrongEncoding {})));
     }
 }

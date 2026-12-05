@@ -50,6 +50,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use crate::message::Error;
     use crate::test::fixtures;
     use crate::Event;
     use core::convert::TryFrom;
@@ -71,5 +72,37 @@ mod tests {
             .unwrap();
 
         assert_eq!(event, Event::try_from(response).unwrap());
+    }
+
+    #[test]
+    fn test_response_with_data_base64_header() {
+        let response = Response::builder()
+            .header("ce-id", fixtures::id())
+            .header("ce-source", fixtures::source())
+            .header("ce-type", fixtures::ty())
+            .header("ce-specversion", "1.0")
+            .header("ce-data_base64", "eyJrZXkiOiJvdGhlciJ9")
+            .header("content-type", "application/octet-stream")
+            .body(b"body".to_vec())
+            .unwrap();
+
+        assert!(matches!(
+            Event::try_from(response),
+            Err(Error::ReservedExtensionName { .. })
+        ));
+    }
+
+    #[test]
+    fn test_response_with_datacontentencoding_header_v03() {
+        let response = Response::builder()
+            .header("ce-id", fixtures::id())
+            .header("ce-source", fixtures::source())
+            .header("ce-type", fixtures::ty())
+            .header("ce-specversion", "0.3")
+            .header("ce-datacontentencoding", "base64")
+            .body(Vec::new())
+            .unwrap();
+
+        assert_eq!(fixtures::v03::minimal(), Event::try_from(response).unwrap());
     }
 }

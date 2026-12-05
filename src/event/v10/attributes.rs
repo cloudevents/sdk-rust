@@ -17,6 +17,9 @@ pub(crate) const ATTRIBUTE_NAMES: [&str; 8] = [
     "time",
 ];
 
+// Members of the JSON format that aren't attributes. An extension can't use these names.
+pub(crate) const RESERVED_EXTENSION_NAMES: [&str; 2] = ["data", "data_base64"];
+
 /// Data structure representing [CloudEvents V1.0 context attributes](https://github.com/cloudevents/spec/blob/v1.0/spec.md#context-attributes)
 #[derive(PartialEq, Eq, Debug, Clone)]
 pub struct Attributes {

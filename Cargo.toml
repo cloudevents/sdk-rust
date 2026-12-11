@@ -45,7 +45,7 @@ snafu = "^0.8"
 uuid = { version = "1", features = ["v4"] }
 
 # runtime optional deps
-actix-web = { version = "4", optional = true }
+actix-web = { version = "4", default-features = false, optional = true }
 actix-http = { version = "3", optional = true }
 reqwest-lib = { version = "^0.12", default-features = false, features = ["rustls-tls"], optional = true, package = "reqwest" }
 rdkafka-lib = { version = "0.39", features = ["cmake-build"], optional = true, package = "rdkafka" }
@@ -93,6 +93,7 @@ fe2o3-amqp = { version = "0.18.4" }
 
 [target.'cfg(not(target_os = "wasi"))'.dev-dependencies]
 actix-rt = { version = "^2" }
+actix-web = { version = "4", default-features = false, features = ["macros"] }
 tokio = { version = "^1.0", features = ["full"] }
 tower = { version = "0.5", features = ["util"] }
 

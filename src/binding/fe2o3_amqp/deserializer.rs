@@ -104,7 +104,57 @@ impl MessageDeserializer for EventMessage {
         {
             Some(true) => Encoding::STRUCTURED,
             Some(false) => Encoding::BINARY,
-            None => Encoding::UNKNOWN,
+            // A binary-mode message need not carry a content-type: datacontenttype
+            // is optional. Fall back to the specversion application-property, as the
+            // HTTP and Kafka bindings fall back to the specversion header.
+            None => match &self.application_properties {
+                Some(properties) if properties.contains_key(prefixed::SPECVERSION) => {
+                    Encoding::BINARY
+                }
+                _ => Encoding::UNKNOWN,
+            },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use fe2o3_amqp_types::messaging::{ApplicationProperties, Body};
+
+    use super::*;
+    use crate::test::fixtures;
+
+    #[test]
+    fn binary_round_trip_without_datacontenttype() {
+        let expected = fixtures::v10::minimal();
+
+        let event_message = EventMessage::from_binary_event(expected.clone()).unwrap();
+        assert!(event_message.content_type.is_none());
+
+        let actual = MessageDeserializer::into_event(event_message).unwrap();
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn encoding_without_content_type() {
+        let binary = EventMessage::from_binary_event(fixtures::v10::minimal()).unwrap();
+        assert_eq!(binary.encoding(), Encoding::BINARY);
+
+        let not_an_event = EventMessage {
+            content_type: None,
+            application_properties: None,
+            body: Body::Empty,
+        };
+        assert_eq!(not_an_event.encoding(), Encoding::UNKNOWN);
+
+        let mut properties = ApplicationProperties::default();
+        properties.insert(String::from("other"), SimpleValue::from("value"));
+        let unrelated_properties = EventMessage {
+            content_type: None,
+            application_properties: Some(properties),
+            body: Body::Empty,
+        };
+        assert_eq!(unrelated_properties.encoding(), Encoding::UNKNOWN);
     }
 }

@@ -1,5 +1,6 @@
 use super::Data;
 use super::Event;
+use super::{v03, v10};
 use super::{Attributes, AttributesReader};
 use crate::event::SpecVersion;
 use crate::message::{
@@ -90,8 +91,19 @@ impl BinarySerializer<Event> for EventBinarySerializer {
 
     fn set_extension(self, name: &str, value: MessageAttributeValue) -> Result<Self> {
         Ok(match self {
-            EventBinarySerializer::V03(eb) => EventBinarySerializer::V03(eb.extension(name, value)),
-            EventBinarySerializer::V10(eb) => EventBinarySerializer::V10(eb.extension(name, value)),
+            // A 0.3 attribute for data that is encoded as a string, which binary mode doesn't do.
+            // The spec says to ignore it in that case.
+            EventBinarySerializer::V03(eb) if name == "datacontentencoding" => {
+                EventBinarySerializer::V03(eb)
+            }
+            EventBinarySerializer::V03(eb) => {
+                check_extension_name(name, &v03::RESERVED_EXTENSION_NAMES)?;
+                EventBinarySerializer::V03(eb.extension(name, value))
+            }
+            EventBinarySerializer::V10(eb) => {
+                check_extension_name(name, &v10::RESERVED_EXTENSION_NAMES)?;
+                EventBinarySerializer::V10(eb.extension(name, value))
+            }
         })
     }
 
@@ -112,6 +124,17 @@ impl BinarySerializer<Event> for EventBinarySerializer {
             EventBinarySerializer::V10(eb) => eb.build(),
         }?)
     }
+}
+
+// The JSON format writes the extensions next to the reserved members, so an extension with one of
+// their names would end up as a second member with the same name
+fn check_extension_name(name: &str, reserved: &[&str]) -> Result<()> {
+    if reserved.contains(&name) {
+        return Err(crate::message::Error::ReservedExtensionName {
+            name: name.to_string(),
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -169,6 +192,28 @@ mod tests {
                 .expect_err("Should return an error")
                 .to_string()
         )
+    }
+
+    #[test]
+    fn binary_deserializer_reserved_extension_name() {
+        for (version, name) in [
+            (SpecVersion::V03, "data"),
+            (SpecVersion::V10, "data"),
+            (SpecVersion::V10, "data_base64"),
+        ] {
+            assert_eq!(
+                Error::ReservedExtensionName {
+                    name: name.to_string()
+                }
+                .to_string(),
+                EventBinarySerializer::new()
+                    .set_spec_version(version)
+                    .unwrap()
+                    .set_extension(name, MessageAttributeValue::String("x".to_string()))
+                    .expect_err("Should return an error")
+                    .to_string()
+            )
+        }
     }
 
     #[test]

@@ -12,6 +12,8 @@ pub enum Error {
     },
     #[snafu(display("Unknown attribute in this spec version: {}", name))]
     UnknownAttribute { name: String },
+    #[snafu(display("Reserved name used as an extension in this spec version: {}", name))]
+    ReservedExtensionName { name: String },
     #[snafu(display("Error while building the final event: {}", source))]
     #[snafu(context(false))]
     EventBuilderError {

@@ -49,6 +49,17 @@ pub mod reqwest;
 #[cfg(feature = "warp")]
 pub mod warp;
 
+#[cfg(any(
+    feature = "http-binding",
+    feature = "http-0-2-binding",
+    feature = "actix",
+    feature = "reqwest",
+    feature = "warp",
+    feature = "axum",
+    feature = "poem"
+))]
+pub(crate) mod header_value;
+
 #[cfg(feature = "rdkafka")]
 pub(crate) mod kafka {
     pub static SPEC_VERSION_HEADER: &str = "ce_specversion";

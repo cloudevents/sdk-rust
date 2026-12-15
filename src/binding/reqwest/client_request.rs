@@ -1,6 +1,7 @@
 use reqwest_lib as reqwest;
 
 use crate::binding::{
+    header_value,
     http::{header_prefix, SPEC_VERSION_HEADER},
     CLOUDEVENTS_BATCH_JSON_HEADER, CLOUDEVENTS_JSON_HEADER,
 };
@@ -39,13 +40,18 @@ impl BinarySerializer<RequestBuilder> for RequestSerializer {
 
     fn set_attribute(mut self, name: &str, value: MessageAttributeValue) -> Result<Self> {
         let key = &header_prefix(name);
-        self.req = self.req.header(key, value.to_string());
+        self.req = self.req.header(
+            key,
+            header_value::encode_attribute(name, &value.to_string()).into_owned(),
+        );
         Ok(self)
     }
 
     fn set_extension(mut self, name: &str, value: MessageAttributeValue) -> Result<Self> {
         let key = &header_prefix(name);
-        self.req = self.req.header(key, value.to_string());
+        self.req = self
+            .req
+            .header(key, header_value::encode(&value.to_string()).into_owned());
         Ok(self)
     }
 
@@ -119,6 +125,7 @@ mod tests {
 
     use crate::message::StructuredDeserializer;
     use crate::test::fixtures;
+    use crate::{EventBuilder, EventBuilderV10};
 
     #[tokio::test]
     async fn test_request() {
@@ -133,6 +140,40 @@ mod tests {
             .create();
 
         let input = fixtures::v10::minimal_string_extension();
+
+        let client = reqwest::Client::new();
+        client
+            .post(&url)
+            .event(input)
+            .unwrap()
+            .send()
+            .await
+            .unwrap();
+
+        m.assert();
+    }
+
+    #[tokio::test]
+    async fn test_request_percent_encodes_header_values() {
+        let url = mockito::server_url();
+        let m = mockito::mock("POST", "/")
+            .match_header("ce-subject", "Euro %E2%82%AC %F0%9F%98%80")
+            .match_header("ce-pct", "100%25")
+            .match_header("content-type", "multipart/mixed; boundary=\"frontier\"")
+            .create();
+
+        let input = EventBuilderV10::new()
+            .id("0001")
+            .ty("test_event.test_application")
+            .source("http://localhost/")
+            .subject("Euro € 😀")
+            .extension("pct", "100%")
+            .data(
+                "multipart/mixed; boundary=\"frontier\"",
+                b"--frontier--".to_vec(),
+            )
+            .build()
+            .unwrap();
 
         let client = reqwest::Client::new();
         client

@@ -51,7 +51,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::test::fixtures;
-    use crate::Event;
+    use crate::{AttributesReader, Event};
     use core::convert::TryFrom;
     use http::Response;
 
@@ -71,5 +71,67 @@ mod tests {
             .unwrap();
 
         assert_eq!(event, Event::try_from(response).unwrap());
+    }
+
+    #[test]
+    fn test_response_to_event_percent_decodes_header_values() {
+        let response = Response::builder()
+            .header("ce-id", fixtures::id())
+            .header("ce-source", fixtures::source())
+            .header("ce-type", fixtures::ty())
+            .header("ce-specversion", "1.0")
+            .header("ce-subject", "Euro%20%E2%82%AC%20%F0%9F%98%80")
+            .header("ce-pct", "100%25")
+            .header("ce-quoted", "\"word1    word2\"")
+            .header("ce-unencoded", "100%")
+            .body(Vec::new())
+            .unwrap();
+
+        let event = Event::try_from(response).unwrap();
+
+        assert_eq!(event.subject(), Some("Euro € 😀"));
+        assert_eq!(event.extension("pct").unwrap().to_string(), "100%");
+        assert_eq!(
+            event.extension("quoted").unwrap().to_string(),
+            "word1    word2"
+        );
+        assert_eq!(event.extension("unencoded").unwrap().to_string(), "100%");
+    }
+
+    #[test]
+    fn test_response_to_event_rejects_invalid_utf8() {
+        let response = Response::builder()
+            .header("ce-id", fixtures::id())
+            .header("ce-source", fixtures::source())
+            .header("ce-type", fixtures::ty())
+            .header("ce-specversion", "1.0")
+            .header("ce-subject", "a%FFb")
+            .body(Vec::new())
+            .unwrap();
+
+        assert!(Event::try_from(response).is_err());
+    }
+
+    #[test]
+    fn test_response_to_event_decodes_spec_version() {
+        let event = fixtures::v10::minimal_string_extension();
+
+        for spec_version in ["\"1.0\"", "%31.0", " 1.0 "] {
+            let response = Response::builder()
+                .header("ce-id", fixtures::id())
+                .header("ce-source", fixtures::source())
+                .header("ce-type", fixtures::ty())
+                .header("ce-specversion", spec_version)
+                .header("ce-someint", "10")
+                .body(Vec::new())
+                .unwrap();
+
+            assert_eq!(
+                event,
+                Event::try_from(response).unwrap(),
+                "ce-specversion: {:?}",
+                spec_version
+            );
+        }
     }
 }

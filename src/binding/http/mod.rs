@@ -52,7 +52,7 @@ where
 mod tests {
     use crate::message::Error;
     use crate::test::fixtures;
-    use crate::{AttributesReader, Event};
+    use crate::{AttributesReader, Data, Event};
     use core::convert::TryFrom;
     use http::Response;
 
@@ -145,6 +145,31 @@ mod tests {
             .header("ce-specversion", "1.0")
             .header("ce-data_base64", "eyJrZXkiOiJvdGhlciJ9")
             .header("content-type", "application/octet-stream")
+            .body(b"body".to_vec())
+            .unwrap();
+
+        let event = Event::try_from(response).unwrap();
+
+        assert_eq!(Some(&Data::Binary(b"body".to_vec())), event.data());
+        assert!(event.extension("data_base64").is_some());
+        // Only the JSON format has a member with this name
+        assert_eq!(
+            Error::ReservedExtensionName {
+                name: "data_base64".to_string()
+            }
+            .to_string(),
+            serde_json::to_string(&event).unwrap_err().to_string()
+        );
+    }
+
+    #[test]
+    fn test_response_with_data_header() {
+        let response = Response::builder()
+            .header("ce-id", fixtures::id())
+            .header("ce-source", fixtures::source())
+            .header("ce-type", fixtures::ty())
+            .header("ce-specversion", "1.0")
+            .header("ce-data", "other")
             .body(b"body".to_vec())
             .unwrap();
 

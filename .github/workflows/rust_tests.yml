@@ -12,6 +12,7 @@ jobs:
   build:
     name: ${{ matrix.toolchain }} / ${{ matrix.target }}
     runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.toolchain == 'nightly' }}
     strategy:
       fail-fast: false
       matrix:

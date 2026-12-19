@@ -11,7 +11,7 @@ resolver = "2"
 crate-type = ["cdylib"]
 
 [dependencies]
-reqwest = "^0.12"
+reqwest = "^0.13"
 uuid = "1"
 cloudevents-sdk = { path = "../..", features = ["reqwest"] }
 url = { version = "^2.1" }

@@ -1,7 +1,8 @@
-use super::Attributes;
+use super::{Attributes, RESERVED_EXTENSION_NAMES};
 use crate::event::data::is_json_content_type;
 use crate::event::format::{
-    parse_data_base64, parse_data_base64_json, parse_data_json, parse_data_string,
+    check_extension_names, parse_data_base64, parse_data_base64_json, parse_data_json,
+    parse_data_string,
 };
 use crate::event::{Data, ExtensionValue};
 use base64::prelude::*;
@@ -69,6 +70,8 @@ impl<S: serde::Serializer> crate::event::format::EventFormatSerializer<S, Attrib
         extensions: &HashMap<String, ExtensionValue>,
         serializer: S,
     ) -> Result<<S as Serializer>::Ok, <S as Serializer>::Error> {
+        check_extension_names(extensions, &RESERVED_EXTENSION_NAMES)?;
+
         let num = 4
             + [
                 attributes.datacontenttype.is_some(),

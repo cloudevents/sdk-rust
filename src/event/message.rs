@@ -89,7 +89,18 @@ impl BinarySerializer<Event> for EventBinarySerializer {
     }
 
     fn set_extension(self, name: &str, value: MessageAttributeValue) -> Result<Self> {
+        // The data comes from the message body, so this would be a second source for it
+        if name == "data" {
+            return Err(crate::message::Error::ReservedExtensionName {
+                name: name.to_string(),
+            });
+        }
         Ok(match self {
+            // A 0.3 attribute for data that is encoded as a string, which binary mode doesn't do.
+            // The spec says to ignore it in that case.
+            EventBinarySerializer::V03(eb) if name == "datacontentencoding" => {
+                EventBinarySerializer::V03(eb)
+            }
             EventBinarySerializer::V03(eb) => EventBinarySerializer::V03(eb.extension(name, value)),
             EventBinarySerializer::V10(eb) => EventBinarySerializer::V10(eb.extension(name, value)),
         })
@@ -169,6 +180,24 @@ mod tests {
                 .expect_err("Should return an error")
                 .to_string()
         )
+    }
+
+    #[test]
+    fn binary_deserializer_reserved_extension_name() {
+        for version in [SpecVersion::V03, SpecVersion::V10] {
+            assert_eq!(
+                Error::ReservedExtensionName {
+                    name: "data".to_string()
+                }
+                .to_string(),
+                EventBinarySerializer::new()
+                    .set_spec_version(version)
+                    .unwrap()
+                    .set_extension("data", MessageAttributeValue::String("x".to_string()))
+                    .expect_err("Should return an error")
+                    .to_string()
+            )
+        }
     }
 
     #[test]

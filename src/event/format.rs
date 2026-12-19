@@ -105,6 +105,20 @@ pub(crate) trait EventFormatDeserializer {
     }
 }
 
+// The extensions are written next to the reserved members, so an extension with one of their names
+// would end up as a second member with the same name
+pub(crate) fn check_extension_names<E: serde::ser::Error>(
+    extensions: &HashMap<String, ExtensionValue>,
+    reserved: &[&str],
+) -> Result<(), E> {
+    match reserved.iter().find(|name| extensions.contains_key(**name)) {
+        Some(name) => Err(E::custom(crate::message::Error::ReservedExtensionName {
+            name: name.to_string(),
+        })),
+        None => Ok(()),
+    }
+}
+
 pub(crate) trait EventFormatSerializer<S: Serializer, A: Sized> {
     fn serialize(
         attributes: &A,

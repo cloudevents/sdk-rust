@@ -60,6 +60,12 @@ pub mod warp;
 ))]
 pub(crate) mod header_value;
 
+#[cfg(feature = "actix")]
+mod batch;
+#[cfg_attr(docsrs, doc(cfg(feature = "actix")))]
+#[cfg(feature = "actix")]
+pub use batch::EventBatch;
+
 #[cfg(feature = "rdkafka")]
 pub(crate) mod kafka {
     pub static SPEC_VERSION_HEADER: &str = "ce_specversion";
@@ -80,7 +86,7 @@ pub(crate) mod kafka {
     feature = "fe2o3-amqp"
 ))]
 pub(crate) static CLOUDEVENTS_JSON_HEADER: &str = "application/cloudevents+json";
-#[cfg(feature = "reqwest")]
+#[cfg(any(feature = "reqwest", feature = "actix"))]
 pub(crate) static CLOUDEVENTS_BATCH_JSON_HEADER: &str = "application/cloudevents-batch+json";
 #[cfg(any(
     feature = "http-binding",

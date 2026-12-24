@@ -2,6 +2,7 @@ use super::{v03, v10};
 use std::convert::TryFrom;
 use std::fmt;
 use std::fmt::Formatter;
+use std::str::FromStr;
 
 pub(crate) const SPEC_VERSIONS: [&str; 2] = ["0.3", "1.0"];
 
@@ -54,10 +55,10 @@ impl fmt::Display for UnknownSpecVersion {
 
 impl std::error::Error for UnknownSpecVersion {}
 
-impl TryFrom<&str> for SpecVersion {
-    type Error = UnknownSpecVersion;
+impl FromStr for SpecVersion {
+    type Err = UnknownSpecVersion;
 
-    fn try_from(value: &str) -> Result<Self, UnknownSpecVersion> {
+    fn from_str(value: &str) -> Result<Self, UnknownSpecVersion> {
         match value {
             "0.3" => Ok(SpecVersion::V03),
             "1.0" => Ok(SpecVersion::V10),
@@ -65,5 +66,13 @@ impl TryFrom<&str> for SpecVersion {
                 spec_version_value: value.to_string(),
             }),
         }
+    }
+}
+
+impl TryFrom<&str> for SpecVersion {
+    type Error = UnknownSpecVersion;
+
+    fn try_from(value: &str) -> Result<Self, UnknownSpecVersion> {
+        value.parse()
     }
 }

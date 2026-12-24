@@ -1,8 +1,9 @@
-//! Percent-encoding of CloudEvents attribute values carried in HTTP headers, as
-//! described in section 3.1.3.2 of the HTTP protocol binding.
+//! Percent-encoding of CloudEvents attribute values carried in HTTP and NATS
+//! headers, as described in section 3.1.3.2 of the HTTP and NATS protocol
+//! bindings.
 //!
-//! The behaviour mirrors the Go SDK (cloudevents/sdk-go#1356) so that the two
-//! SDKs produce and accept the same header values.
+//! For HTTP the behaviour mirrors the Go SDK (cloudevents/sdk-go#1356) so that
+//! the two SDKs produce and accept the same header values.
 
 use crate::message::{Error, Result};
 use std::borrow::Cow;
@@ -42,10 +43,31 @@ pub(crate) fn encode(value: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// Percent-encodes an attribute value for use as a NATS header value.
+///
+/// Unlike HTTP, section 3.1.3.2 of the NATS protocol binding requires every
+/// space to be encoded, not only leading and trailing ones.
+#[cfg(feature = "nats")]
+pub(crate) fn encode_nats(value: &str) -> Cow<'_, str> {
+    match encode(value) {
+        Cow::Borrowed(v) if !v.contains(' ') => Cow::Borrowed(v),
+        v => Cow::Owned(v.replace(' ', "%20")),
+    }
+}
+
 /// Encodes the value of attribute `name` for its HTTP header.
 ///
 /// `datacontenttype` is carried in `Content-Type` rather than in a `ce-` header,
 /// so its value is passed through unchanged.
+#[cfg(any(
+    feature = "http-binding",
+    feature = "http-0-2-binding",
+    feature = "actix",
+    feature = "reqwest",
+    feature = "warp",
+    feature = "axum",
+    feature = "poem"
+))]
 pub(crate) fn encode_attribute<'a>(name: &str, value: &'a str) -> Cow<'a, str> {
     if name == "datacontenttype" {
         Cow::Borrowed(value)

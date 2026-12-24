@@ -56,7 +56,8 @@ pub mod warp;
     feature = "reqwest",
     feature = "warp",
     feature = "axum",
-    feature = "poem"
+    feature = "poem",
+    feature = "nats"
 ))]
 pub(crate) mod header_value;
 

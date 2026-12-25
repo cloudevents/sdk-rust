@@ -111,9 +111,9 @@ always `None`, because the payload lives in `typed.data()`.
 Converting an existing event to `TypedEvent<T>` accepts JSON content types,
 including `application/json`, `text/json`, and media types with a `+json`
 suffix; content-type parameters are allowed. If `datacontenttype` is omitted,
-the data is treated as JSON, consistent with the SDK's event parser. Other
-content types return `TypedEventError::UnsupportedContentType` rather than
-being deserialized and later emitted as JSON.
+the data is treated as JSON. Other content types return
+`TypedEventError::UnsupportedContentType` rather than being deserialized and
+later emitted as JSON.
 
 Typed event producers can use `TypedEvent::new` without specifying the event
 type string separately. The supplied `Event` is used for metadata; any existing

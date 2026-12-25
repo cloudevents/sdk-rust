@@ -76,16 +76,13 @@ pub(crate) trait EventFormatDeserializer {
     ) -> Result<Attributes, E>;
 
     fn deserialize_data<E: serde::de::Error>(
-        content_type: &str,
+        content_type: Option<&str>,
         map: &mut Map<String, Value>,
     ) -> Result<Option<Data>, E>;
 
     fn deserialize_event<E: serde::de::Error>(mut map: Map<String, Value>) -> Result<Event, E> {
         let attributes = Self::deserialize_attributes(&mut map)?;
-        let data = Self::deserialize_data(
-            attributes.datacontenttype().unwrap_or("application/json"),
-            &mut map,
-        )?;
+        let data = Self::deserialize_data(attributes.datacontenttype(), &mut map)?;
         let extensions = map
             .into_iter()
             .filter(|v| !v.1.is_null())

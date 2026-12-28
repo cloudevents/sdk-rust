@@ -2,6 +2,7 @@ use super::{v03, v10};
 use std::convert::TryFrom;
 use std::fmt;
 use std::fmt::Formatter;
+use std::str::FromStr;
 
 pub(crate) const SPEC_VERSIONS: [&str; 2] = ["0.3", "1.0"];
 
@@ -54,16 +55,48 @@ impl fmt::Display for UnknownSpecVersion {
 
 impl std::error::Error for UnknownSpecVersion {}
 
-impl TryFrom<&str> for SpecVersion {
-    type Error = UnknownSpecVersion;
+impl FromStr for SpecVersion {
+    type Err = UnknownSpecVersion;
 
-    fn try_from(value: &str) -> Result<Self, UnknownSpecVersion> {
+    fn from_str(value: &str) -> Result<Self, UnknownSpecVersion> {
         match value {
             "0.3" => Ok(SpecVersion::V03),
             "1.0" => Ok(SpecVersion::V10),
             _ => Err(UnknownSpecVersion {
                 spec_version_value: value.to_string(),
             }),
+        }
+    }
+}
+
+impl TryFrom<&str> for SpecVersion {
+    type Error = UnknownSpecVersion;
+
+    fn try_from(value: &str) -> Result<Self, UnknownSpecVersion> {
+        value.parse()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_known_spec_versions() {
+        for (value, version) in [("0.3", SpecVersion::V03), ("1.0", SpecVersion::V10)] {
+            assert_eq!(value.parse::<SpecVersion>().unwrap(), version);
+            assert_eq!(SpecVersion::try_from(value).unwrap(), version);
+        }
+    }
+
+    #[test]
+    fn parse_unknown_spec_versions() {
+        for value in ["", "0.2", "1", "1.0.0", "v1.0", " 1.0"] {
+            let message = format!("Invalid specversion {}", value);
+            let error = value.parse::<SpecVersion>().unwrap_err();
+            assert_eq!(error.to_string(), message);
+            let error = SpecVersion::try_from(value).unwrap_err();
+            assert_eq!(error.to_string(), message);
         }
     }
 }

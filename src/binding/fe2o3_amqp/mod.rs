@@ -77,7 +77,6 @@
 
 use std::convert::TryFrom;
 
-use chrono::{TimeZone, Utc};
 use fe2o3_amqp_types::messaging::{ApplicationProperties, Body, Message, Properties};
 use fe2o3_amqp_types::primitives::{Binary, SimpleValue, Symbol, Timestamp, Value};
 
@@ -223,6 +222,11 @@ impl From<AmqpMessage> for EventMessage {
     }
 }
 
+// Rounds down like chrono's `timestamp_millis` did, `as_millisecond` rounds towards zero.
+fn timestamp_millis(time: &jiff::Timestamp) -> i64 {
+    time.as_nanosecond().div_euclid(1_000_000) as i64
+}
+
 impl<'a> From<AttributeValue<'a>> for SimpleValue {
     fn from(value: AttributeValue) -> Self {
         match value {
@@ -236,8 +240,7 @@ impl<'a> From<AttributeValue<'a>> for SimpleValue {
             AttributeValue::Boolean(val) => SimpleValue::Bool(*val),
             AttributeValue::Integer(val) => SimpleValue::Long(*val),
             AttributeValue::Time(datetime) => {
-                let millis = datetime.timestamp_millis();
-                let timestamp = Timestamp::from_milliseconds(millis);
+                let timestamp = Timestamp::from_milliseconds(timestamp_millis(datetime));
                 SimpleValue::Timestamp(timestamp)
             }
         }
@@ -255,8 +258,7 @@ impl<'a> From<AttributeValue<'a>> for Value {
             AttributeValue::Boolean(val) => Value::Bool(*val),
             AttributeValue::Integer(val) => Value::Long(*val),
             AttributeValue::Time(datetime) => {
-                let millis = datetime.timestamp_millis();
-                let timestamp = Timestamp::from_milliseconds(millis);
+                let timestamp = Timestamp::from_milliseconds(timestamp_millis(datetime));
                 Value::Timestamp(timestamp)
             }
         }
@@ -272,8 +274,7 @@ impl From<MessageAttributeValue> for SimpleValue {
             MessageAttributeValue::Boolean(val) => SimpleValue::Bool(val),
             MessageAttributeValue::Integer(val) => SimpleValue::Long(val),
             MessageAttributeValue::DateTime(datetime) => {
-                let millis = datetime.timestamp_millis();
-                let timestamp = Timestamp::from_milliseconds(millis);
+                let timestamp = Timestamp::from_milliseconds(timestamp_millis(&datetime));
                 SimpleValue::Timestamp(timestamp)
             }
             MessageAttributeValue::Binary(val) => SimpleValue::Binary(Binary::from(val)),
@@ -290,8 +291,7 @@ impl From<MessageAttributeValue> for Value {
             MessageAttributeValue::Boolean(val) => Value::Bool(val),
             MessageAttributeValue::Integer(val) => Value::Long(val),
             MessageAttributeValue::DateTime(datetime) => {
-                let millis = datetime.timestamp_millis();
-                let timestamp = Timestamp::from_milliseconds(millis);
+                let timestamp = Timestamp::from_milliseconds(timestamp_millis(&datetime));
                 Value::Timestamp(timestamp)
             }
             MessageAttributeValue::Binary(val) => Value::Binary(Binary::from(val)),
@@ -307,10 +307,8 @@ impl TryFrom<SimpleValue> for MessageAttributeValue {
             SimpleValue::Bool(val) => Ok(MessageAttributeValue::Boolean(val)),
             SimpleValue::Long(val) => Ok(MessageAttributeValue::Integer(val)),
             SimpleValue::Timestamp(val) => {
-                let datetime = Utc
-                    .timestamp_millis_opt(val.into_inner())
-                    .single()
-                    .ok_or(Error::WrongEncoding {})?;
+                let datetime = jiff::Timestamp::from_millisecond(val.into_inner())
+                    .map_err(|_| Error::WrongEncoding {})?;
                 Ok(MessageAttributeValue::DateTime(datetime))
             }
             SimpleValue::Binary(val) => Ok(MessageAttributeValue::Binary(val.into_vec())),
@@ -352,15 +350,45 @@ impl<'a> TryFrom<(&'a str, SimpleValue)> for MessageAttributeValue {
             // Timestamp
             TIME | prefixed::TIME => {
                 let val = Timestamp::try_from(value).map_err(|_| Error::WrongEncoding {  })?;
-                let datetime = Utc
-                    .timestamp_millis_opt(val.into_inner())
-                    .single()
-                    .ok_or(Error::WrongEncoding {})?;
+                let datetime = jiff::Timestamp::from_millisecond(val.into_inner())
+                    .map_err(|_| Error::WrongEncoding {})?;
                 Ok(MessageAttributeValue::DateTime(datetime))
             }
             _ => {
                 MessageAttributeValue::try_from(value)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn time_before_epoch_rounds_down() {
+        let time: jiff::Timestamp = "1969-12-31T23:59:59.9985Z".parse().unwrap();
+
+        assert_eq!(
+            SimpleValue::from(AttributeValue::Time(&time)),
+            SimpleValue::Timestamp(Timestamp::from_milliseconds(-2))
+        );
+        assert_eq!(
+            MessageAttributeValue::try_from(SimpleValue::Timestamp(Timestamp::from_milliseconds(
+                -2
+            )))
+            .unwrap(),
+            MessageAttributeValue::DateTime("1969-12-31T23:59:59.998Z".parse().unwrap())
+        );
+    }
+
+    #[test]
+    fn time_after_timestamp_max_is_rejected() {
+        let millis = jiff::Timestamp::MAX.as_millisecond() + 1;
+
+        assert!(MessageAttributeValue::try_from(SimpleValue::Timestamp(
+            Timestamp::from_milliseconds(millis)
+        ))
+        .is_err());
     }
 }

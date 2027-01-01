@@ -71,7 +71,7 @@ mod tests {
             .header("ce-type", "example.test")
             .header("ce-source", "http://localhost/")
             .header("ce-someint", "10")
-            .header("ce-time", fixtures::time().to_rfc3339())
+            .header("ce-time", fixtures::time_rfc3339())
             .body(Body::empty())
             .unwrap();
 
@@ -121,7 +121,7 @@ mod tests {
             .header("ce-string_ex", "val")
             .header("ce-int_ex", "10")
             .header("ce-bool_ex", "true")
-            .header("ce-time", &fixtures::time().to_rfc3339())
+            .header("ce-time", &fixtures::time_rfc3339())
             .body(Body::from(fixtures::json_data_binary()))
             .unwrap();
 

@@ -89,7 +89,7 @@ println!("Event ID: {}", event.id());
 // Access CloudEvent metadata
 let id: &str = typed.metadata().id();
 let source: &UriReference = typed.metadata().source();
-let time: Option<&DateTime<Utc>> = typed.metadata().time();
+let time: Option<&Timestamp> = typed.metadata().time();
 ```
 
 The payload is immutable through `TypedEvent`, so it cannot diverge from an

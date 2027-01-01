@@ -1,6 +1,6 @@
-use crate::event::{ExtensionValue, UriReference};
+use crate::event::{parse_time, time_to_rfc3339, ExtensionValue, UriReference};
 use base64::prelude::*;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::convert::TryInto;
 use std::fmt;
 use url::Url;
@@ -14,18 +14,16 @@ pub enum MessageAttributeValue {
     Binary(Vec<u8>),
     Uri(Url),
     UriRef(UriReference),
-    DateTime(DateTime<Utc>),
+    DateTime(Timestamp),
 }
 
-impl TryInto<DateTime<Utc>> for MessageAttributeValue {
+impl TryInto<Timestamp> for MessageAttributeValue {
     type Error = super::Error;
 
-    fn try_into(self) -> Result<DateTime<Utc>, Self::Error> {
+    fn try_into(self) -> Result<Timestamp, Self::Error> {
         match self {
             MessageAttributeValue::DateTime(d) => Ok(d),
-            v => Ok(DateTime::<Utc>::from(DateTime::parse_from_rfc3339(
-                v.to_string().as_ref(),
-            )?)),
+            v => Ok(parse_time(&v.to_string())?),
         }
     }
 }
@@ -52,9 +50,7 @@ impl fmt::Display for MessageAttributeValue {
             }
             MessageAttributeValue::Uri(u) => write!(f, "{}", u),
             MessageAttributeValue::UriRef(u) => write!(f, "{}", u),
-            MessageAttributeValue::DateTime(d) => {
-                write!(f, "{}", d.to_rfc3339())
-            }
+            MessageAttributeValue::DateTime(d) => write!(f, "{}", time_to_rfc3339(d)),
         }
     }
 }

@@ -167,7 +167,7 @@ mod tests {
             .insert_header(("ce-type", "test_event.test_application"))
             .insert_header(("ce-subject", "cloudevents-sdk"))
             .insert_header(("ce-source", "http://localhost/"))
-            .insert_header(("ce-time", fixtures::time().to_rfc3339()))
+            .insert_header(("ce-time", fixtures::time_rfc3339()))
             .insert_header(("ce-string_ex", "val"))
             .insert_header(("ce-int_ex", "10"))
             .insert_header(("ce-bool_ex", "true"))
@@ -186,7 +186,7 @@ mod tests {
             "type": "test_event.test_application",
             "subject": "cloudevents-sdk",
             "source": "http://localhost/",
-            "time": fixtures::time().to_rfc3339(),
+            "time": fixtures::time_rfc3339(),
             "string_ex": "val",
             "int_ex": "10",
             "bool_ex": "true",

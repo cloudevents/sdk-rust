@@ -53,7 +53,7 @@ async fn main() -> Result<(), std::io::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use jiff::Timestamp;
     use poem::http::Method;
     use poem::{Body, Request};
     use serde_json::json;
@@ -66,7 +66,7 @@ mod tests {
         tracing_subscriber::fmt::init();
 
         let app = echo_app();
-        let time = Utc::now();
+        let time = Timestamp::now();
         let j = json!({"hello": "world"});
         let request = Request::builder()
             .method(Method::POST)
@@ -75,7 +75,7 @@ mod tests {
             .header("ce-type", "example.test")
             .header("ce-source", "http://localhost/")
             .header("ce-someint", "10")
-            .header("ce-time", time.to_rfc3339())
+            .header("ce-time", time.to_string())
             .header("content-type", "application/json")
             .body(Body::from_json(&j).unwrap());
 

@@ -39,7 +39,9 @@ pub async fn response_to_events(res: Response) -> Result<Vec<Event>> {
 /// Extension Trait for [`Response`] which acts as a wrapper for the function [`response_to_event()`].
 ///
 /// This trait is sealed and cannot be implemented for types outside of this crate.
-#[async_trait(?Send)]
+// On wasm32-unknown-unknown the futures of reqwest aren't Send
+#[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
+#[cfg_attr(not(target_arch = "wasm32"), async_trait)]
 pub trait ResponseExt: private::Sealed {
     /// Convert this [`Response`] to [`Event`].
     async fn into_event(self) -> Result<Event>;
@@ -47,7 +49,8 @@ pub trait ResponseExt: private::Sealed {
     async fn into_events(self) -> Result<Vec<Event>>;
 }
 
-#[async_trait(?Send)]
+#[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
+#[cfg_attr(not(target_arch = "wasm32"), async_trait)]
 impl ResponseExt for Response {
     async fn into_event(self) -> Result<Event> {
         response_to_event(self).await
@@ -73,6 +76,17 @@ mod tests {
     use std::vec;
 
     use crate::test::fixtures;
+
+    #[test]
+    fn test_futures_are_send() {
+        fn assert_send<T: Send>(_: T) {}
+
+        // Only has to compile
+        let _ = |a: Response, b: Response| {
+            assert_send(a.into_event());
+            assert_send(b.into_events());
+        };
+    }
 
     #[tokio::test]
     async fn test_response() {

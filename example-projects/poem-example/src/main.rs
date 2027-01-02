@@ -1,8 +1,8 @@
-use cloudevents::{Event, EventBuilder, EventBuilderV10};
+use cloudevents::{binding::EventBatch, Event, EventBuilder, EventBuilderV10};
 use poem::error::InternalServerError;
 use poem::listener::TcpListener;
 use poem::middleware::Tracing;
-use poem::{get, handler, Endpoint, EndpointExt, Response, Result, Route, Server};
+use poem::{get, handler, post, Endpoint, EndpointExt, Response, Result, Route, Server};
 use serde_json::json;
 
 #[handler]
@@ -33,9 +33,16 @@ async fn post_event(event: Event) -> Event {
     event
 }
 
+#[handler]
+async fn post_batch(batch: EventBatch) -> EventBatch {
+    tracing::debug!("received {} cloudevents", batch.0.len());
+    batch
+}
+
 fn echo_app() -> impl Endpoint<Output = Response> {
     Route::new()
         .at("/", get(get_event).post(post_event))
+        .at("/batch", post(post_batch))
         .with(Tracing)
 }
 

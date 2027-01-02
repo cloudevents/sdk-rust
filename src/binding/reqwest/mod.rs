@@ -27,6 +27,8 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! This binding doesn't enable a TLS backend. Choose one with the features of your own `reqwest` dependency.
 
 #![deny(rustdoc::broken_intra_doc_links)]
 

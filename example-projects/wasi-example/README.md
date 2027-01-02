@@ -4,7 +4,7 @@ https://wasmedge.org/docs/start/install/
 
 To run the server:
 ```console
-cargo run --target wasm32-wasi
+CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmedge cargo run --target wasm32-wasip1
 ```
 
 To test a GET:

@@ -36,7 +36,7 @@ impl crate::event::format::EventFormatDeserializer for EventFormatDeserializer {
     }
 
     fn deserialize_data<E: serde::de::Error>(
-        content_type: &str,
+        content_type: Option<&str>,
         map: &mut Map<String, Value>,
     ) -> Result<Option<Data>, E> {
         let data = map.remove("data");
@@ -47,12 +47,19 @@ impl crate::event::format::EventFormatDeserializer for EventFormatDeserializer {
             .map_err(E::custom)?
             .map(|dce| dce.to_lowercase() == "base64")
             .unwrap_or(false);
-        let is_json = is_json_content_type(content_type);
+        // Without a datacontenttype only data that isn't base64 encoded is JSON
+        let is_json = match content_type {
+            Some(ct) => is_json_content_type(ct),
+            None => !is_base64,
+        };
 
         Ok(match (data, is_base64, is_json) {
             (Some(d), false, true) => Some(Data::Json(parse_data_json(d)?)),
             (Some(d), false, false) => Some(Data::String(parse_data_string(d)?)),
-            (Some(d), true, true) => Some(Data::Json(parse_data_base64_json(d)?)),
+            (Some(d), true, true) => match parse_data_base64_json::<E>(d.to_owned()) {
+                Ok(x) => Some(Data::Json(x)),
+                Err(_) => Some(Data::Binary(parse_data_base64(d)?)),
+            },
             (Some(d), true, false) => Some(Data::Binary(parse_data_base64(d)?)),
             (None, _, _) => None,
         })

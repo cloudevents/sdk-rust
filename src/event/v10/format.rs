@@ -36,13 +36,17 @@ impl crate::event::format::EventFormatDeserializer for EventFormatDeserializer {
     }
 
     fn deserialize_data<E: serde::de::Error>(
-        content_type: &str,
+        content_type: Option<&str>,
         map: &mut Map<String, Value>,
     ) -> Result<Option<Data>, E> {
         let data = map.remove("data");
         let data_base64 = map.remove("data_base64");
 
-        let is_json = is_json_content_type(content_type);
+        // Without a datacontenttype only data is JSON, see section 3.1.2 of the JSON format
+        let is_json = match content_type {
+            Some(ct) => is_json_content_type(ct),
+            None => data_base64.is_none(),
+        };
 
         Ok(match (data, data_base64, is_json) {
             (Some(d), None, true) => Some(Data::Json(parse_data_json(d)?)),

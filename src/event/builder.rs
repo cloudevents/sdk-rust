@@ -220,6 +220,89 @@ mod tests {
         assert_eq!(deserialize_json, out_event)
     }
 
+    /// data_base64 without datacontenttype stays binary, see JSON format 3.1.2
+    #[rstest(
+        in_json,
+        case::v03(json!({
+            "specversion": "0.3",
+            "type": "com.example.someevent",
+            "source": "/mycontext",
+            "id": "D234-1234-1234",
+            "datacontentencoding": "base64",
+            "data": "eyAieHl6IjogMTIzIH0="
+        })),
+        case::v10(json!({
+            "specversion": "1.0",
+            "type": "com.example.someevent",
+            "source": "/mycontext",
+            "id": "D234-1234-1234",
+            "data_base64": "eyAieHl6IjogMTIzIH0="
+        }))
+    )]
+    fn deserialize_base64_data_without_datacontenttype(in_json: Value) {
+        let event: Event = serde_json::from_value(in_json.clone()).unwrap();
+        assert_eq!(
+            event.data(),
+            Some(&crate::event::Data::Binary(b"{ \"xyz\": 123 }".to_vec()))
+        );
+        assert_eq!(serde_json::to_value(event).unwrap(), in_json);
+    }
+
+    /// Binary data with a JSON datacontenttype must read back in 0.3 like in 1.0
+    #[rstest(
+        in_event,
+        case::v03(
+            EventBuilderV03::new()
+                .id("1")
+                .ty("t")
+                .source("/s")
+                .data("application/json", b"not json".to_vec())
+                .build()
+                .unwrap()
+        ),
+        case::v10(
+            EventBuilderV10::new()
+                .id("1")
+                .ty("t")
+                .source("/s")
+                .data("application/json", b"not json".to_vec())
+                .build()
+                .unwrap()
+        )
+    )]
+    fn json_round_trip_of_non_json_binary_data(in_event: Event) {
+        let json = serde_json::to_string(&in_event).unwrap();
+        let out_event: Event = serde_json::from_str(&json).unwrap();
+        assert_eq!(out_event, in_event);
+    }
+
+    /// data without datacontenttype is still read as JSON, see JSON format 3.1.2
+    #[rstest(
+        in_json,
+        case::v03(json!({
+            "specversion": "0.3",
+            "type": "com.example.someevent",
+            "source": "/mycontext",
+            "id": "D234-1234-1234",
+            "data": { "xyz": 123 }
+        })),
+        case::v10(json!({
+            "specversion": "1.0",
+            "type": "com.example.someevent",
+            "source": "/mycontext",
+            "id": "D234-1234-1234",
+            "data": { "xyz": 123 }
+        }))
+    )]
+    fn deserialize_json_data_without_datacontenttype(in_json: Value) {
+        let event: Event = serde_json::from_value(in_json.clone()).unwrap();
+        assert_eq!(
+            event.data(),
+            Some(&crate::event::Data::Json(json!({ "xyz": 123 })))
+        );
+        assert_eq!(serde_json::to_value(event).unwrap(), in_json);
+    }
+
     #[test]
     fn deserialize_with_null_attribute() {
         let in_json = json!({

@@ -255,33 +255,27 @@ impl Attributes {
     }
 }
 
+/// Falls back to `http://localhost` if there is no URL or if it can't be parsed.
+#[cfg(not(target_os = "wasi"))]
+fn url_or_localhost(url: Option<String>) -> Url {
+    url.and_then(|u| Url::parse(&u).ok())
+        .unwrap_or_else(|| Url::parse("http://localhost").unwrap())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn default_hostname() -> Url {
-    Url::parse(
-        format!(
-            "http://{}",
-            hostname::get()
-                .ok()
-                .and_then(|s| s.into_string().ok())
-                .unwrap_or_else(|| "localhost".to_string())
-        )
-        .as_ref(),
+    url_or_localhost(
+        hostname::get()
+            .ok()
+            .and_then(|s| s.into_string().ok())
+            .map(|h| format!("http://{}", h)),
     )
-    .unwrap()
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub(crate) fn default_hostname() -> Url {
-    use std::str::FromStr;
-
-    Url::from_str(
-        web_sys::window()
-            .map(|w| w.location().host().ok())
-            .flatten()
-            .unwrap_or(String::from("http://localhost"))
-            .as_str(),
-    )
-    .unwrap()
+    // `location.host` has no scheme so it isn't a valid URL on its own
+    url_or_localhost(web_sys::window().and_then(|w| w.location().origin().ok()))
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
@@ -289,4 +283,21 @@ pub(crate) fn default_hostname() -> Url {
     use std::str::FromStr;
 
     Url::from_str("http://localhost").unwrap()
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::url_or_localhost;
+
+    #[test]
+    fn default_source_from_origin_or_host_name() {
+        let source = |s: &str| url_or_localhost(Some(s.to_string())).to_string();
+        // page origins, "null" is an opaque one
+        assert_eq!(source("http://127.0.0.1:8080"), "http://127.0.0.1:8080/");
+        assert_eq!(source("https://example.com"), "https://example.com/");
+        assert_eq!(source("null"), "http://localhost/");
+        // a host name that isn't a valid URL host
+        assert_eq!(source("http://my host"), "http://localhost/");
+        assert_eq!(url_or_localhost(None).to_string(), "http://localhost/");
+    }
 }
